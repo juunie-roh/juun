@@ -1,4 +1,39 @@
 {
+  "metadata": {
+    "/": {
+      "title": {
+        "template": "Juun | %s",
+        "default": "Juun"
+      },
+      "description": "Technology-agnostic architectural playground",
+      "applicationName": "Juun's Playground",
+      "authors": [{ "name": "Juun", "url": "https://github.com/juunie-roh/juun" }],
+      "generator": "Next.js",
+      "keywords": [
+        "react",
+        "server components",
+        "ssr",
+        "Juun",
+        "playground",
+        "monorepo",
+        "turborepo",
+        "tailwindcss",
+        "shadcn/ui",
+        "next"
+      ],
+      "openGraph": {
+        "type": "website",
+        "title": {
+          "template": "Juun | %s",
+          "default": "Juun"
+        },
+        "description": "Technology-agnostic architectural playground",
+        "siteName": "Juun",
+        "images": ["/images/juun.png"],
+        "url": "https://juun.vercel.app"
+      }
+    }
+  },
   "common": {
     "confirm": "확인",
     "close": "닫기",
@@ -6,22 +41,15 @@
   },
   "blog": {
     "alert": {
-      "item": {
+      "items": {
         "notFound": {
           "title": "",
           "description": ""
         }
-      },
-      "items": {
-        "notFound": {
-          "title": "No blog posts yet",
-          "description": "Your blog posts will appear here once you add them to the database."
-        }
       }
     },
-    "category": {
-      "analysis": "Analysis",
-      "case": "Case Study"
+    "card": {
+      "readingTime": "{readingTime, plural, other {#}}분 소요"
     }
   }
 }
