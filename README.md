@@ -1,5 +1,7 @@
 # Juun
 
+[English](./README.md) | [Korean](./README.ko.md)
+
 [![Live Site](https://img.shields.io/badge/Live-juun.vercel.app-blue?style=flat-square)](https://juun.vercel.app)
 [![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
@@ -15,7 +17,7 @@ This project demonstrates architectural thinking across multiple domains: techni
 
 ## Philosophy
 
-> **Want the deep dive?** Read [Software Architecture](https://juun.vercel.app/ko/blog/9) — an article about why this project is structured to embed its maker's thinking process.
+> **Want the deep dive?** Read [Software Architecture](https://juun.vercel.app/en/blog/9) — an article about why this project is structured to embed its maker's thinking process.
 
 Unlike traditional portfolios that showcase finished products, Juun treats software development as a knowledge discipline:
 
