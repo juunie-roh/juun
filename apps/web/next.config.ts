@@ -99,6 +99,7 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ["lucide-react", "framer-motion", "@radix-ui/*"],
   },
   cacheComponents: true,
+  partialPrefetching: true,
   reactCompiler: true,
   // support old blog slug-based urls redirect to new id-based urls
   redirects() {
