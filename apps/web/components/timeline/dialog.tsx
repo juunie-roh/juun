@@ -1,7 +1,7 @@
 "use client";
 
 import type { Timeline } from "@juun/db/timeline";
-import React from "react";
+import React, { useLayoutEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import {
@@ -24,12 +24,19 @@ export default function TimelineDialog({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const [open, setOpen] = useState(true);
+
+  // With `cacheComponents`, Next keeps this segment alive in a hidden
+  // <Activity> after router.back() instead of unmounting it. Effects re-run
+  // when it's revealed again, so reopen here; `defaultOpen` is only read once.
+  useLayoutEffect(() => setOpen(true), []);
 
   return (
     <Dialog
-      defaultOpen
-      onOpenChange={(open) => {
-        if (!open) router.back();
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) router.back();
       }}
     >
       <DialogContent className="flex h-full max-h-[75vh] max-w-4xl flex-col rounded-none">
