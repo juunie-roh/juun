@@ -49,7 +49,7 @@
   "devDependencies": {
     "@config/eslint": "workspace:^",
     "@config/typescript": "workspace:^",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "dotenv": "^17.4.2",
     "prisma": "^7.10.1",
     "tsup": "^8.5.1",
