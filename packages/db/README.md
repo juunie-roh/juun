@@ -51,7 +51,7 @@ const posts = await post.select.all();                       // every post, with
 const single = await post.select.byId(1);                    // every translation, drafts included, no fallback
 const created = await post.create.one(input);                // translations start as drafts
 await post.update.one(1, (current) => next);                 // locales left out are not touched
-await post.update.status(1, "en", "PUBLISHED", new Date());  // publish or unpublish one translation
+await post.update.status(1, "en", "PUBLISHED");              // publish or unpublish one translation
 await post.remove.translation(1, "en");                      // drafts only
 await post.remove.one(1);                                    // only when nothing is published
 ```
