@@ -12,6 +12,11 @@ const handleI18n = createMiddleware(routing);
  */
 const ADMIN_PATTERN = /^\/(?:[a-z]{2}\/)?admin(?:\/|$)/;
 
+/**
+ * Detail pages of database content, e.g. `/en/blog/1`, `/ko/timeline/3`.
+ */
+const CONTENT_PATTERN = /^\/[a-z]{2}\/(?:blog|timeline)\/\d+\/?$/;
+
 export default function proxy(request: NextRequest) {
   // i18n runs first so the locale prefix is already resolved by the time we
   // decide whether this is an admin route. Doing it the other way round makes
@@ -21,6 +26,14 @@ export default function proxy(request: NextRequest) {
   // A redirect from i18n (e.g. `/admin` -> `/ko/admin`) must be followed
   // before the guard can apply; the redirected request comes back through here.
   if (response.headers.has("location")) return response;
+
+  // next-intl advertises every locale in an hreflang `Link` header, but it
+  // cannot know which translations exist. These pages declare their real
+  // alternates in the metadata instead.
+  if (CONTENT_PATTERN.test(request.nextUrl.pathname)) {
+    response.headers.delete("link");
+    return response;
+  }
 
   if (!ADMIN_PATTERN.test(request.nextUrl.pathname)) return response;
 

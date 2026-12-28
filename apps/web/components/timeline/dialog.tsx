@@ -1,28 +1,29 @@
 "use client";
 
 import type { Timeline } from "@juun/db/timeline";
+import { ArrowRight } from "lucide-react";
+import { type Locale, useTranslations } from "next-intl";
 import React, { useLayoutEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useRouter } from "@/i18n/navigation";
+import { getPathname, useRouter } from "@/i18n/navigation";
 
 import TimelineTags from "./tag";
 
-export default function TimelineDialog({
-  item,
-  children,
-}: {
-  item: Timeline;
-  children: React.ReactNode;
-}) {
+/**
+ * Dialog bound to the intercepted timeline route: closing it navigates back.
+ */
+function RouteDialog({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(true);
 
@@ -39,6 +40,20 @@ export default function TimelineDialog({
         if (!next) router.back();
       }}
     >
+      {children}
+    </Dialog>
+  );
+}
+
+export default function TimelineDialog({
+  item,
+  children,
+}: {
+  item: Timeline;
+  children: React.ReactNode;
+}) {
+  return (
+    <RouteDialog>
       <DialogContent className="flex h-full max-h-[75vh] max-w-4xl flex-col rounded-none">
         <div className="relative flex shrink-0 gap-2">
           <aside className="-mt-6.5 h-[calc(100%+(--spacing(6.5)))] w-30 shrink-0 bg-primary p-2 pt-6.5 text-background">
@@ -73,6 +88,41 @@ export default function TimelineDialog({
         </div>
         <ScrollArea className="h-full min-h-0 flex-wrap">{children}</ScrollArea>
       </DialogContent>
-    </Dialog>
+    </RouteDialog>
+  );
+}
+
+/**
+ * Dialog version of the `TranslationMissing` notice.
+ */
+export function TimelineMissingDialog({
+  href,
+  locale,
+}: {
+  /** Path of the item without the locale, e.g. `/timeline/5`. */
+  href: string;
+  /** Locale the item can be read in instead (its `x-default`). */
+  locale: Locale;
+}) {
+  const t = useTranslations("/.translation-missing");
+
+  return (
+    <RouteDialog>
+      <DialogContent className="rounded-none">
+        <DialogHeader>
+          <DialogTitle>{t("title")}</DialogTitle>
+          <DialogDescription>{t("description", { locale })}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button asChild>
+            {/* Full page load, for the same reason as in `TranslationMissing`. */}
+            <a href={getPathname({ href, locale })} hrefLang={locale}>
+              {t("link", { locale })}
+              <ArrowRight />
+            </a>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </RouteDialog>
   );
 }

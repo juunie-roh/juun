@@ -12,6 +12,7 @@ const metadata: PostWithoutContent = {
   created_at: new Date("2026-02-04"),
   updated_at: new Date("2026-02-04"),
   tags: ["next.js", "i18n"],
+  locales: ["en", "ko"],
   translation: {
     locale: "en",
     description:

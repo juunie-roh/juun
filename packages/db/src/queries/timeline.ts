@@ -1,5 +1,6 @@
 import { prisma } from "@/client";
 import { DEFAULT_LOCALE } from "@/constants";
+import type { Prisma } from "@/generated/prisma/client";
 import type { Locale } from "@/generated/prisma/enums";
 import { SortOrder } from "@/generated/prisma/internal/prismaNamespace";
 import type {
@@ -19,6 +20,8 @@ type TimelineBase = Pick<
   | "updated_at"
 > & {
   tags: string[];
+  /** Locales this item is actually translated into. */
+  locales: Locale[];
 };
 
 // Translation fields
@@ -37,145 +40,104 @@ export type TimelineWithoutContent = TimelineBase & {
   translation: Omit<TimelineTranslation, "content">;
 };
 
+const baseSelect = {
+  id: true,
+  title: true,
+  category: true,
+  article: true,
+  playground: true,
+  created_at: true,
+  updated_at: true,
+  translations: {
+    select: { locale: true },
+    orderBy: { locale: "asc" },
+  },
+  timeline_tags: {
+    select: { tag: { select: { name: true } } },
+    orderBy: { tag: { name: "asc" } },
+  },
+} satisfies Prisma.timelineSelect;
+
+function toBase({
+  translations,
+  timeline_tags,
+  ...timeline
+}: Prisma.timelineGetPayload<{ select: typeof baseSelect }>): TimelineBase {
+  return {
+    ...timeline,
+    tags: timeline_tags.map((tt) => tt.tag.name),
+    locales: translations.map((t) => t.locale),
+  };
+}
+
+/**
+ * Every read returns only items translated into the requested locale.
+ */
 namespace timeline {
   export namespace select {
     /**
      * Get all timeline items with tags without details for a specific locale.
      *
-     * Timeline items are ordered by `created_at` descending (newest first)
-     * Falls back to default locale (ko) if translation not found.
+     * Ordered by `created_at`, descending (newest first) by default.
      */
     export async function all(
       order: SortOrder | undefined,
       locale: Locale = DEFAULT_LOCALE,
     ): Promise<TimelineWithoutContent[]> {
-      const timelines = await prisma.timeline.findMany({
+      const rows = await prisma.timeline_translation.findMany({
+        where: { locale },
         select: {
-          id: true,
-          title: true,
-          category: true,
-          article: true,
-          playground: true,
-          created_at: true,
-          updated_at: true,
-          translations: {
-            where: { locale },
-            select: {
-              locale: true,
-              description: true,
-            },
-          },
-          timeline_tags: {
-            select: { tag: { select: { name: true } } },
-            orderBy: { tag: { name: "asc" } },
-          },
+          locale: true,
+          description: true,
+          timeline: { select: baseSelect },
         },
-        orderBy: {
-          created_at: order ?? "desc",
-        },
+        orderBy: { timeline: { created_at: order ?? "desc" } },
       });
 
-      // Handle fallback for missing translations
-      return Promise.all(
-        timelines.map(async (timeline) => {
-          let translation: { locale: Locale; description: string } | undefined =
-            timeline.translations[0];
-
-          // Fallback to default locale if translation missing
-          if (!translation && locale !== DEFAULT_LOCALE) {
-            const fallbackTranslation =
-              await prisma.timeline_translation.findUnique({
-                where: {
-                  timeline_id_locale: {
-                    timeline_id: timeline.id,
-                    locale: DEFAULT_LOCALE,
-                  },
-                },
-                select: {
-                  locale: true,
-                  description: true,
-                },
-              });
-            translation = fallbackTranslation ?? undefined;
-          }
-
-          return {
-            id: timeline.id,
-            title: timeline.title,
-            category: timeline.category,
-            article: timeline.article,
-            playground: timeline.playground,
-            created_at: timeline.created_at,
-            updated_at: timeline.updated_at,
-            tags: timeline.timeline_tags.map((tt) => tt.tag.name),
-            translation: translation ?? {
-              locale,
-              description: "",
-            },
-          };
-        }),
-      );
+      return rows.map(({ timeline, ...translation }) => ({
+        ...toBase(timeline),
+        translation,
+      }));
     }
 
     /**
      * Get a single timeline item by id with detail for a specific locale.
+     *
+     * @returns The item, or `null` when it has no `locale` translation.
      */
     export async function byId(
       id: number,
       locale: Locale = DEFAULT_LOCALE,
     ): Promise<Timeline | null> {
-      const timeline = await prisma.timeline.findUnique({
-        where: { id },
+      const row = await prisma.timeline_translation.findUnique({
+        where: { timeline_id_locale: { timeline_id: id, locale } },
         select: {
-          id: true,
-          title: true,
-          category: true,
-          article: true,
-          playground: true,
-          created_at: true,
-          updated_at: true,
-          translations: {
-            where: { locale },
-          },
-          timeline_tags: {
-            select: { tag: { select: { name: true } } },
-            orderBy: { tag: { name: "asc" } },
-          },
+          locale: true,
+          description: true,
+          content: true,
+          timeline: { select: baseSelect },
         },
       });
 
-      if (!timeline) return null;
+      if (!row) return null;
 
-      let translation: timeline_translationModel | undefined =
-        timeline.translations[0];
+      const { timeline, ...translation } = row;
+      return { ...toBase(timeline), translation };
+    }
 
-      // Fallback to default locale
-      if (!translation && locale !== DEFAULT_LOCALE) {
-        translation =
-          (await prisma.timeline_translation.findUnique({
-            where: {
-              timeline_id_locale: { timeline_id: id, locale: DEFAULT_LOCALE },
-            },
-          })) ?? undefined;
-      }
+    /**
+     * Get the locales a timeline item is translated into.
+     *
+     * @returns The locales, or an empty array when the item does not exist.
+     */
+    export async function locales(id: number): Promise<Locale[]> {
+      const rows = await prisma.timeline_translation.findMany({
+        where: { timeline_id: id },
+        select: { locale: true },
+        orderBy: { locale: "asc" },
+      });
 
-      if (!translation) return null;
-
-      return {
-        id: timeline.id,
-        title: timeline.title,
-        category: timeline.category,
-        article: timeline.article,
-        playground: timeline.playground,
-        created_at: timeline.created_at,
-        updated_at: timeline.updated_at,
-        tags: timeline.timeline_tags.map((tt) => tt.tag.name),
-        translation: {
-          locale: translation.locale,
-          description: translation.description,
-          content: translation.content,
-        },
-      };
+      return rows.map((row) => row.locale);
     }
   }
 }

@@ -22,3 +22,10 @@ export async function byId(id: number, locale: Locale = DEFAULT_LOCALE) {
   cacheTag("timelines", `timeline-${id}`, `timeline-${id}-${locale}`);
   return await timelineQuery.select.byId(id, locale);
 }
+
+export async function locales(id: number) {
+  "use cache";
+  cacheLife("weeks");
+  cacheTag("timelines", `timeline-${id}`);
+  return await timelineQuery.select.locales(id);
+}

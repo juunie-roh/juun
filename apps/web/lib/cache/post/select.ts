@@ -36,3 +36,10 @@ export async function byId(id: number, locale: Locale = DEFAULT_LOCALE) {
   cacheTag("posts", `post-${id}`, `post-${id}-${locale}`);
   return await post.select.byId(id, locale);
 }
+
+export async function locales(id: number) {
+  "use cache";
+  cacheLife("weeks");
+  cacheTag("posts", `post-${id}`);
+  return await post.select.locales(id);
+}

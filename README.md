@@ -101,7 +101,7 @@ In-depth blog articles covering:
 | ------- | -------------- |
 | **Namespace queries** | `post.select.byId()`, `timeline.select.all()` |
 | **Cache separation** | Pure DB layer + Next.js cache wrappers |
-| **Translation fallback** | Korean default when locale missing |
+| **No translation fallback** | Content without a translation has no page in that locale |
 | **Typography-driven schema** | Titles on base table (Latin font), content in translation tables |
 | **Failed experiments documented** | 1-day MFE reversal (Timeline #14) |
 

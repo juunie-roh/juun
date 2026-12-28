@@ -20,6 +20,7 @@ import {
   BASE_URL,
   buildLocalizedUrl,
   getCanonicalUrl,
+  getDefaultLocale,
   getLanguageAlternates,
 } from "./metadata";
 
@@ -73,6 +74,16 @@ describe("metadata", () => {
     });
   });
 
+  describe("getDefaultLocale", () => {
+    it("should prefer the site's default locale", () => {
+      expect(getDefaultLocale(["en", "ko"])).toBe("ko");
+    });
+
+    it("should use an available locale when the default is missing", () => {
+      expect(getDefaultLocale(["en"])).toBe("en");
+    });
+  });
+
   describe("getLanguageAlternates", () => {
     it("should return alternates for all locales and x-default", () => {
       const result = getLanguageAlternates("/blog");
@@ -98,9 +109,23 @@ describe("metadata", () => {
     });
 
     it("should handle nested paths", () => {
-      const result = getLanguageAlternates("/blog/1") as Record<string, string>;
-      expect(result["ko"]).toBe(`${BASE_URL}/ko/blog/1`);
-      expect(result["en"]).toBe(`${BASE_URL}/en/blog/1`);
+      const result = getLanguageAlternates("/blog/1");
+      expect(result.ko).toBe(`${BASE_URL}/ko/blog/1`);
+      expect(result.en).toBe(`${BASE_URL}/en/blog/1`);
+    });
+
+    it("should only list the locales the page exists in", () => {
+      expect(getLanguageAlternates("/blog/15", ["ko"])).toEqual({
+        ko: `${BASE_URL}/ko/blog/15`,
+        "x-default": `${BASE_URL}/ko/blog/15`,
+      });
+    });
+
+    it("should point x-default to an existing locale", () => {
+      expect(getLanguageAlternates("/blog/20", ["en"])).toEqual({
+        en: `${BASE_URL}/en/blog/20`,
+        "x-default": `${BASE_URL}/en/blog/20`,
+      });
     });
   });
 

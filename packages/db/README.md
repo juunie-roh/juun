@@ -20,7 +20,7 @@ The package is built with `tsup` and consumers import from `dist/`, so it must b
 
 ### Namespaced queries (recommended)
 
-Each entity has its own entry point. Queries are grouped as `entity.operation.method`, and every read takes an optional `locale` (default `ko`, falling back to Korean when a translation is missing).
+Each entity has its own entry point. Queries are grouped as `entity.operation.method`, and every read takes an optional `locale` (default `ko`). Reads return only content translated into that locale: lists omit the rest and `byId` returns `null`. Each result has a `locales` array with the translations that exist.
 
 ```typescript
 import post from "@juun/db/post";
@@ -30,6 +30,7 @@ const posts = await post.select.all("en");               // all posts, without c
 const tagged = await post.select.byTags(["docker"]);     // posts having the tags
 const notes = await post.select.byCategory("FIELD_NOTES");
 const single = await post.select.byId(1, "ko");          // one post, with content
+const locales = await post.select.locales(1);            // locales the post is translated into
 const created = await post.create.one(input);            // create a post with translations
 
 const items = await timeline.select.all("desc", "en");   // all timeline items, without detail

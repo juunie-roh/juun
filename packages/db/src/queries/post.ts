@@ -1,5 +1,6 @@
 import { prisma } from "@/client";
 import { DEFAULT_LOCALE } from "@/constants";
+import type { Prisma } from "@/generated/prisma/client";
 import type { Locale, PostCategory } from "@/generated/prisma/enums";
 import type {
   post_translationModel,
@@ -7,11 +8,13 @@ import type {
 } from "@/generated/prisma/models";
 
 // Base post type without translatable fields
-type PostBase = Pick<
+export type PostBase = Pick<
   postModel,
   "id" | "title" | "category" | "image" | "created_at" | "updated_at"
 > & {
   tags: string[];
+  /** Locales this post is actually translated into. */
+  locales: Locale[];
 };
 
 // Translation fields
@@ -43,167 +46,86 @@ export type Input = {
   }[];
 };
 
+const baseSelect = {
+  id: true,
+  title: true,
+  category: true,
+  image: true,
+  created_at: true,
+  updated_at: true,
+  translations: {
+    select: { locale: true },
+    orderBy: { locale: "asc" },
+  },
+  post_tags: {
+    select: { tag: { select: { name: true } } },
+    orderBy: { tag: { name: "asc" } },
+  },
+} satisfies Prisma.postSelect;
+
+function toBase({
+  translations,
+  post_tags,
+  ...post
+}: Prisma.postGetPayload<{ select: typeof baseSelect }>): PostBase {
+  return {
+    ...post,
+    tags: post_tags.map((pt) => pt.tag.name),
+    locales: translations.map((t) => t.locale),
+  };
+}
+
+/**
+ * List posts translated into `locale`, newest first, without contents.
+ *
+ * Reads from the translation side, so a post without a `locale` translation
+ * has no row to return. There is deliberately no fallback to another locale.
+ */
+async function list(
+  locale: Locale,
+  where?: Prisma.postWhereInput,
+): Promise<PostWithoutContent[]> {
+  const rows = await prisma.post_translation.findMany({
+    where: { locale, post: where },
+    select: {
+      locale: true,
+      description: true,
+      word_count: true,
+      post: { select: baseSelect },
+    },
+    orderBy: { post: { created_at: "desc" } },
+  });
+
+  return rows.map(({ post, ...translation }) => ({
+    ...toBase(post),
+    translation,
+  }));
+}
+
+/**
+ * Every read returns only posts translated into the requested locale.
+ */
 namespace post {
   export namespace select {
     /**
      * Get all posts without contents for a specific locale.
-     *
-     * Posts are ordered by `created_at` descending (newest first)
-     * Falls back to default locale (ko) if translation not found.
      */
     export async function all(
       locale: Locale = DEFAULT_LOCALE,
     ): Promise<PostWithoutContent[]> {
-      const posts = await prisma.post.findMany({
-        select: {
-          id: true,
-          title: true,
-          category: true,
-          image: true,
-          created_at: true,
-          updated_at: true,
-          translations: {
-            where: { locale },
-            select: {
-              locale: true,
-              description: true,
-              word_count: true,
-            },
-          },
-          post_tags: {
-            select: { tag: { select: { name: true } } },
-            orderBy: { tag: { name: "asc" } },
-          },
-        },
-        orderBy: { created_at: "desc" },
-      });
-
-      // Translation type for list views (without content)
-      type ListTranslation = {
-        locale: Locale;
-        description: string | null;
-        word_count: number;
-      };
-
-      // Handle fallback for missing translations
-      return Promise.all(
-        posts.map(async (post) => {
-          let translation: ListTranslation | undefined = post.translations[0];
-
-          // Fallback to default locale if translation missing
-          if (!translation && locale !== DEFAULT_LOCALE) {
-            const fallbackTranslation =
-              await prisma.post_translation.findUnique({
-                where: {
-                  post_id_locale: { post_id: post.id, locale: DEFAULT_LOCALE },
-                },
-                select: {
-                  locale: true,
-                  description: true,
-                  word_count: true,
-                },
-              });
-            translation = fallbackTranslation ?? undefined;
-          }
-
-          return {
-            id: post.id,
-            title: post.title,
-            category: post.category,
-            image: post.image,
-            created_at: post.created_at,
-            updated_at: post.updated_at,
-            tags: post.post_tags.map((pt) => pt.tag.name),
-            translation: translation ?? {
-              locale,
-              description: null,
-              word_count: 0,
-            },
-          };
-        }),
-      );
+      return list(locale);
     }
 
     /**
-     * Get all posts having specific tags without contents.
+     * Get all posts having every one of the `tags`, without contents.
      */
     export async function byTags(
       tags: string[],
       locale: Locale = DEFAULT_LOCALE,
     ): Promise<PostWithoutContent[]> {
-      const posts = await prisma.post.findMany({
-        where: {
-          AND: tags.map((name) => ({
-            post_tags: {
-              some: { tag: { name } },
-            },
-          })),
-        },
-        select: {
-          id: true,
-          title: true,
-          category: true,
-          image: true,
-          created_at: true,
-          updated_at: true,
-          translations: {
-            where: { locale },
-            select: {
-              locale: true,
-              description: true,
-              word_count: true,
-            },
-          },
-          post_tags: {
-            select: { tag: { select: { name: true } } },
-            orderBy: { tag: { name: "asc" } },
-          },
-        },
-        orderBy: { created_at: "desc" },
+      return list(locale, {
+        AND: tags.map((name) => ({ post_tags: { some: { tag: { name } } } })),
       });
-
-      // Translation type for list views (without content)
-      type ListTranslation = {
-        locale: Locale;
-        description: string | null;
-        word_count: number;
-      };
-
-      return Promise.all(
-        posts.map(async (post) => {
-          let translation: ListTranslation | undefined = post.translations[0];
-
-          if (!translation && locale !== DEFAULT_LOCALE) {
-            const fallbackTranslation =
-              await prisma.post_translation.findUnique({
-                where: {
-                  post_id_locale: { post_id: post.id, locale: DEFAULT_LOCALE },
-                },
-                select: {
-                  locale: true,
-                  description: true,
-                  word_count: true,
-                },
-              });
-            translation = fallbackTranslation ?? undefined;
-          }
-
-          return {
-            id: post.id,
-            title: post.title,
-            category: post.category,
-            image: post.image,
-            created_at: post.created_at,
-            updated_at: post.updated_at,
-            tags: post.post_tags.map((pt) => pt.tag.name),
-            translation: translation ?? {
-              locale,
-              description: null,
-              word_count: 0,
-            },
-          };
-        }),
-      );
     }
 
     /**
@@ -215,130 +137,48 @@ namespace post {
       category: PostCategory,
       locale: Locale = DEFAULT_LOCALE,
     ): Promise<PostWithoutContent[]> {
-      const posts = await prisma.post.findMany({
-        where: { category },
-        select: {
-          id: true,
-          title: true,
-          category: true,
-          image: true,
-          created_at: true,
-          updated_at: true,
-          translations: {
-            where: { locale },
-            select: {
-              locale: true,
-              description: true,
-              word_count: true,
-            },
-          },
-          post_tags: {
-            select: { tag: { select: { name: true } } },
-            orderBy: { tag: { name: "asc" } },
-          },
-        },
-        orderBy: { created_at: "desc" },
-      });
-
-      // Translation type for list views (without content)
-      type ListTranslation = {
-        locale: Locale;
-        description: string | null;
-        word_count: number;
-      };
-
-      return Promise.all(
-        posts.map(async (post) => {
-          let translation: ListTranslation | undefined = post.translations[0];
-
-          if (!translation && locale !== DEFAULT_LOCALE) {
-            const fallbackTranslation =
-              await prisma.post_translation.findUnique({
-                where: {
-                  post_id_locale: { post_id: post.id, locale: DEFAULT_LOCALE },
-                },
-                select: {
-                  locale: true,
-                  description: true,
-                  word_count: true,
-                },
-              });
-            translation = fallbackTranslation ?? undefined;
-          }
-
-          return {
-            id: post.id,
-            title: post.title,
-            category: post.category,
-            image: post.image,
-            created_at: post.created_at,
-            updated_at: post.updated_at,
-            tags: post.post_tags.map((pt) => pt.tag.name),
-            translation: translation ?? {
-              locale,
-              description: null,
-              word_count: 0,
-            },
-          };
-        }),
-      );
+      return list(locale, { category });
     }
 
     /**
      * Get a single post by id with content for a specific locale.
+     *
+     * @returns The post, or `null` when it has no `locale` translation.
      */
     export async function byId(
       id: number,
       locale: Locale = DEFAULT_LOCALE,
     ): Promise<Post | null> {
-      const post = await prisma.post.findUnique({
-        where: { id },
+      const row = await prisma.post_translation.findUnique({
+        where: { post_id_locale: { post_id: id, locale } },
         select: {
-          id: true,
-          title: true,
-          category: true,
-          image: true,
-          created_at: true,
-          updated_at: true,
-          translations: {
-            where: { locale },
-          },
-          post_tags: {
-            select: { tag: { select: { name: true } } },
-            orderBy: { tag: { name: "asc" } },
-          },
+          locale: true,
+          description: true,
+          content: true,
+          word_count: true,
+          post: { select: baseSelect },
         },
       });
 
-      if (!post) return null;
+      if (!row) return null;
 
-      let translation: post_translationModel | undefined = post.translations[0];
+      const { post, ...translation } = row;
+      return { ...toBase(post), translation };
+    }
 
-      // Fallback to default locale
-      if (!translation && locale !== DEFAULT_LOCALE) {
-        translation =
-          (await prisma.post_translation.findUnique({
-            where: { post_id_locale: { post_id: id, locale: DEFAULT_LOCALE } },
-          })) ?? undefined;
-      }
+    /**
+     * Get the locales a post is translated into.
+     *
+     * @returns The locales, or an empty array when the post does not exist.
+     */
+    export async function locales(id: number): Promise<Locale[]> {
+      const rows = await prisma.post_translation.findMany({
+        where: { post_id: id },
+        select: { locale: true },
+        orderBy: { locale: "asc" },
+      });
 
-      if (!translation) return null;
-
-      return {
-        id: post.id,
-        title: post.title,
-        category: post.category,
-        image: post.image,
-        created_at: post.created_at,
-        updated_at: post.updated_at,
-        tags: post.post_tags.map((pt) => pt.tag.name),
-        translation: {
-          locale: translation.locale,
-          description: translation.description,
-          content: translation.content,
-          word_count: translation.word_count,
-        },
-      };
+      return rows.map((row) => row.locale);
     }
   }
 
@@ -349,7 +189,7 @@ namespace post {
      * Tags are created if they don't exist (connectOrCreate pattern)
      * Word count is automatically calculated from content for each translation.
      */
-    export async function one(input: Input): Promise<Post> {
+    export async function one(input: Input): Promise<PostBase> {
       const { title, category, image, tags, translations } = input;
 
       const post = await prisma.post.create({
@@ -376,40 +216,10 @@ namespace post {
             })),
           },
         },
-        select: {
-          id: true,
-          title: true,
-          category: true,
-          image: true,
-          created_at: true,
-          updated_at: true,
-          translations: {
-            where: { locale: DEFAULT_LOCALE },
-          },
-          post_tags: {
-            select: { tag: { select: { name: true } } },
-            orderBy: { tag: { name: "asc" } },
-          },
-        },
+        select: baseSelect,
       });
 
-      const translation = post.translations[0];
-
-      return {
-        id: post.id,
-        title: post.title,
-        category: post.category,
-        image: post.image,
-        created_at: post.created_at,
-        updated_at: post.updated_at,
-        tags: post.post_tags.map((pt) => pt.tag.name),
-        translation: translation ?? {
-          locale: DEFAULT_LOCALE,
-          description: null,
-          content: "",
-          word_count: 0,
-        },
-      };
+      return toBase(post);
     }
 
     /**

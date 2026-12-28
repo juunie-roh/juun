@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import type { Locale } from "next-intl";
 
 import { routing } from "@/i18n/routing";
 import cache from "@/lib/cache";
@@ -17,7 +18,7 @@ type SitemapEntry = MetadataRoute.Sitemap[number];
  */
 function createEntry(
   path: string,
-  locale: string,
+  locale: Locale,
   lastModified?: Date,
   options?: Partial<SitemapEntry>,
 ): SitemapEntry {
@@ -44,6 +45,22 @@ function createEntriesForAllLocales(
   );
 }
 
+/**
+ * Create entries for database content, only in the locales it is translated into.
+ */
+function createContentEntries(
+  basePath: string,
+  locale: Locale,
+  items: { id: number; updated_at: Date; locales: Locale[] }[],
+): SitemapEntry[] {
+  return items.map((item) => {
+    const path = `${basePath}/${item.id}`;
+    return createEntry(path, locale, item.updated_at, {
+      alternates: { languages: getLanguageAlternates(path, item.locales) },
+    });
+  });
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Static pages
   const staticPages: MetadataRoute.Sitemap = [
@@ -56,16 +73,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }),
   ];
 
-  // Blog posts
-  const posts = await cache.post.select.all();
-  const blogEntries = posts.flatMap((post) =>
-    createEntriesForAllLocales(`/blog/${post.id}`, post.updated_at),
-  );
+  // Blog posts and timeline items
+  const contentEntries = await Promise.all(
+    routing.locales.map(async (locale) => {
+      const [posts, timelineItems] = await Promise.all([
+        cache.post.select.all(locale),
+        cache.timeline.select.all("desc", locale),
+      ]);
 
-  // Timeline items
-  const timelineItems = await cache.timeline.select.all();
-  const timelineEntries = timelineItems.flatMap((item) =>
-    createEntriesForAllLocales(`/timeline/${item.id}`, item.updated_at),
+      return [
+        ...createContentEntries("/blog", locale, posts),
+        ...createContentEntries("/timeline", locale, timelineItems),
+      ];
+    }),
   );
 
   // Playground items
@@ -85,8 +105,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     ...staticPages,
-    ...blogEntries,
-    ...timelineEntries,
+    ...contentEntries.flat(),
     ...playgroundEntries,
     ...cesiumEntries,
   ];

@@ -52,7 +52,7 @@ await cache.post.revalidate();      // Cache invalidation
 
 ### In Server Components
 
-Every query takes an optional `locale` (defaults to `routing.defaultLocale`, `ko`).
+Every query takes an optional `locale` (defaults to `routing.defaultLocale`, `ko`) and returns only content translated into it. There is no fallback to another locale.
 
 ```typescript
 import cache from "@/lib/cache";
@@ -124,6 +124,13 @@ export async function byId(id: number, locale: Locale = DEFAULT_LOCALE) {
   cacheTag("{entities}", `{entity}-${id}`, `{entity}-${id}-${locale}`);
   return await entityQuery.select.byId(id, locale);
 }
+
+export async function locales(id: number) {
+  "use cache";
+  cacheLife("weeks");
+  cacheTag("{entities}", `{entity}-${id}`);
+  return await entityQuery.select.locales(id);
+}
 ```
 
 **`lib/cache/{entity}/index.ts`:**
@@ -160,6 +167,13 @@ const entity = await cache.{entity}.select.byId(1, locale);
 await cache.{entity}.revalidate();
 ```
 
+### Step 4: Handle Missing Translations
+
+All database content follows the same policy: no fallback to another locale. When `byId` returns `null` on a detail page, check `locales(id)`:
+
+- Empty: the content does not exist, so call `notFound()`.
+- Otherwise: render `TranslationMissing` (`@/components/translation-missing`), which links to the content in its `x-default` locale, and return `getTranslationMissingMetadata()` from `generateMetadata`.
+
 ## Cache Configuration
 
 ### Default Configuration
@@ -177,8 +191,10 @@ await cache.{entity}.revalidate();
 | `post` | `byTags` | `posts`, `posts-{locale}`, each tag name |
 | `post` | `byCategory` | `posts`, `posts-{locale}`, the category |
 | `post` | `byId` | `posts`, `post-{id}`, `post-{id}-{locale}` |
+| `post` | `locales` | `posts`, `post-{id}` |
 | `timeline` | `all` | `timelines`, `timelines-{locale}`, the order |
 | `timeline` | `byId` | `timelines`, `timeline-{id}`, `timeline-{id}-{locale}` |
+| `timeline` | `locales` | `timelines`, `timeline-{id}` |
 
 Invalidating `posts` or `timelines` clears every query for that entity.
 

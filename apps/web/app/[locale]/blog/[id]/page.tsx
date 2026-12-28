@@ -1,20 +1,28 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import type { Locale } from "next-intl";
 
+import TranslationMissing from "@/components/translation-missing";
 import cache from "@/lib/cache";
 import md from "@/lib/server/md";
 import {
   BASE_URL,
   getCanonicalUrl,
+  getDefaultLocale,
   getLanguageAlternates,
+  getTranslationMissingMetadata,
 } from "@/utils/server/metadata";
 import { validateParams } from "@/utils/server/validate";
 
 import { BlogContent, BlogFooter, BlogHeader } from "./_components";
 
-// Generate static params for all blog posts
-export async function generateStaticParams() {
-  const posts = await cache.post.select.all();
+// Generate static params for the posts translated into each locale
+export async function generateStaticParams({
+  params,
+}: {
+  params: { locale: string };
+}) {
+  const posts = await cache.post.select.all(params.locale as Locale);
   return posts.map((post) => ({
     id: post.id.toString(),
   }));
@@ -31,14 +39,20 @@ export async function generateMetadata({
 
   const post = await cache.post.select.byId(id, locale);
 
+  const path = `/blog/${id}`;
+
   if (!post) {
-    return {
-      title: "Article Not Found",
-      description: "The requested blog post could not be found.",
-    };
+    const locales = await cache.post.select.locales(id);
+    if (locales.length === 0) {
+      return {
+        title: "Article Not Found",
+        description: "The requested blog post could not be found.",
+      };
+    }
+
+    return getTranslationMissingMetadata(locale, path, locales);
   }
 
-  const path = `/blog/${id}`;
   const { title, category, image, tags, created_at, updated_at } = post;
   const { description } = post.translation;
   const canonicalUrl = getCanonicalUrl(locale, path);
@@ -46,7 +60,7 @@ export async function generateMetadata({
   return {
     alternates: {
       canonical: canonicalUrl,
-      languages: getLanguageAlternates(path),
+      languages: getLanguageAlternates(path, post.locales),
     },
 
     title,
@@ -98,7 +112,18 @@ export default async function BlogItemPage({
   const { id, locale } = validated;
 
   const post = await cache.post.select.byId(id, locale);
-  if (!post) notFound();
+  if (!post) {
+    const locales = await cache.post.select.locales(id);
+    if (locales.length === 0) notFound();
+
+    return (
+      <TranslationMissing
+        href={`/blog/${id}`}
+        locale={getDefaultLocale(locales)}
+        listHref="/blog"
+      />
+    );
+  }
 
   // Flatten translation fields for article components
   const metadata = {

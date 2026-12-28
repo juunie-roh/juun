@@ -2,13 +2,28 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { Locale } from "next-intl";
 
-import TimelineDialog from "@/components/timeline/dialog";
+import TimelineDialog, {
+  TimelineMissingDialog,
+} from "@/components/timeline/dialog";
 import cache from "@/lib/cache";
 import md from "@/lib/server/md";
+import {
+  getDefaultLocale,
+  getTranslationMissingMetadata,
+} from "@/utils/server/metadata";
 import { validateParams } from "@/utils/server/validate";
 
-export async function generateStaticParams() {
-  return (await cache.timeline.select.all()).map((item) => ({
+export async function generateStaticParams({
+  params,
+}: {
+  params: { locale: string };
+}) {
+  const items = await cache.timeline.select.all(
+    "desc",
+    params.locale as Locale,
+  );
+
+  return items.map((item) => ({
     id: item.id.toString(),
   }));
 }
@@ -22,7 +37,12 @@ export async function generateMetadata({
   const { id, locale } = validated;
   const item = await cache.timeline.select.byId(id, locale as Locale);
 
-  if (!item) return {} satisfies Metadata;
+  if (!item) {
+    const locales = await cache.timeline.select.locales(id);
+    if (locales.length === 0) return {} satisfies Metadata;
+
+    return getTranslationMissingMetadata(locale, `/timeline/${id}`, locales);
+  }
 
   const { title } = item;
   const { description } = item.translation;
@@ -51,7 +71,19 @@ export default async function HomeTimelineDialog({
   const { id, locale } = validated;
   const item = await cache.timeline.select.byId(id, locale as Locale);
 
-  if (!item?.translation.content) notFound();
+  if (!item) {
+    const locales = await cache.timeline.select.locales(id);
+    if (locales.length === 0) notFound();
+
+    return (
+      <TimelineMissingDialog
+        href={`/timeline/${id}`}
+        locale={getDefaultLocale(locales)}
+      />
+    );
+  }
+
+  if (!item.translation.content) notFound();
 
   const parsed = await md.parse(item.translation.content);
 

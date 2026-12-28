@@ -28,6 +28,12 @@
         "description": "Architectural and product decisions across the project's development",
         "notFound": "No records yet"
       }
+    },
+    "translation-missing": {
+      "title": "Not Available in English",
+      "description": "This content is available in {locale, select, ko {Korean} en {English} other {another language}}.",
+      "link": "Read in {locale, select, ko {Korean} en {English} other {another language}}",
+      "list": "Return to List"
     }
   },
   "/blog": {
