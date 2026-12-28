@@ -107,6 +107,12 @@ const fullSelect = {
 
 type Transaction = Prisma.TransactionClient;
 
+/**
+ * Receives the current state inside the transaction, before anything is
+ * written. It can throw to abort, such as on a conflicting change.
+ */
+export type Check = (current: AdminPost) => void;
+
 async function find(
   client: Transaction,
   id: number,
@@ -192,6 +198,17 @@ namespace post {
     export async function byId(id: number): Promise<AdminPost | null> {
       return find(prisma, id);
     }
+
+    /**
+     * Get the name of every tag, including those only the timeline uses.
+     */
+    export async function tags(): Promise<string[]> {
+      const rows = await prisma.tag.findMany({
+        select: { name: true },
+        orderBy: { name: "asc" },
+      });
+      return rows.map(({ name }) => name);
+    }
   }
 
   export namespace create {
@@ -263,16 +280,17 @@ namespace post {
     /**
      * Publish or unpublish one translation of a post.
      *
-     * @param date - Date of the post, used when nothing was published before.
+     * @param options.date - Date of the post, used when nothing is published yet.
      */
     export async function status(
       id: number,
       locale: Locale,
       status: ContentStatus,
-      date?: Date,
+      { date, check }: { date?: Date; check?: Check } = {},
     ): Promise<AdminPost> {
       return prisma.$transaction(async (tx) => {
         const current = await lock(tx, id);
+        check?.(current);
         const target = current.translations.find((t) => t.locale === locale);
         if (!target) throw new AdminPostError("NOT_FOUND");
         if (status === "PUBLISHED" && !target.content.trim())
@@ -300,9 +318,10 @@ namespace post {
     /**
      * Delete a post with its translations. Only when none is published.
      */
-    export async function one(id: number): Promise<void> {
+    export async function one(id: number, check?: Check): Promise<void> {
       await prisma.$transaction(async (tx) => {
         const current = await lock(tx, id);
+        check?.(current);
         if (current.translations.some((t) => t.status === "PUBLISHED"))
           throw new AdminPostError("PUBLISHED");
 
@@ -316,9 +335,11 @@ namespace post {
     export async function translation(
       id: number,
       locale: Locale,
+      check?: Check,
     ): Promise<AdminPost> {
       return prisma.$transaction(async (tx) => {
         const current = await lock(tx, id);
+        check?.(current);
         const target = current.translations.find((t) => t.locale === locale);
         if (!target) throw new AdminPostError("NOT_FOUND");
         if (target.status === "PUBLISHED")
