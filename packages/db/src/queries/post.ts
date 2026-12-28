@@ -13,7 +13,7 @@ export type PostBase = Pick<
   "id" | "title" | "category" | "image" | "created_at" | "updated_at"
 > & {
   tags: string[];
-  /** Locales this post is actually translated into. */
+  /** Locales this post is published in. */
   locales: Locale[];
 };
 
@@ -33,18 +33,11 @@ export type PostWithoutContent = PostBase & {
   translation: Omit<PostTranslation, "content">;
 };
 
-// Input for creating posts
-export type Input = {
-  title: string;
-  category: PostCategory;
-  image?: string | null;
-  tags: string[];
-  translations: {
-    locale: Locale;
-    description?: string | null;
-    content: string;
-  }[];
-};
+/**
+ * Drafts are visible to the admin only, so every query in this file filters on
+ * this. Drafts are read through `@juun/db/admin/post`.
+ */
+const published = { status: "PUBLISHED" } as const;
 
 const baseSelect = {
   id: true,
@@ -54,6 +47,7 @@ const baseSelect = {
   created_at: true,
   updated_at: true,
   translations: {
+    where: published,
     select: { locale: true },
     orderBy: { locale: "asc" },
   },
@@ -76,17 +70,17 @@ function toBase({
 }
 
 /**
- * List posts translated into `locale`, newest first, without contents.
+ * List posts published in `locale`, newest first, without contents.
  *
- * Reads from the translation side, so a post without a `locale` translation
- * has no row to return. There is deliberately no fallback to another locale.
+ * Reads from the translation side, so a post without a published `locale`
+ * translation has no row to return. There is deliberately no fallback to another locale.
  */
 async function list(
   locale: Locale,
   where?: Prisma.postWhereInput,
 ): Promise<PostWithoutContent[]> {
   const rows = await prisma.post_translation.findMany({
-    where: { locale, post: where },
+    where: { ...published, locale, post: where },
     select: {
       locale: true,
       description: true,
@@ -103,7 +97,7 @@ async function list(
 }
 
 /**
- * Every read returns only posts translated into the requested locale.
+ * Every read returns only posts published in the requested locale.
  */
 namespace post {
   export namespace select {
@@ -143,14 +137,14 @@ namespace post {
     /**
      * Get a single post by id with content for a specific locale.
      *
-     * @returns The post, or `null` when it has no `locale` translation.
+     * @returns The post, or `null` when it is not published in `locale`.
      */
     export async function byId(
       id: number,
       locale: Locale = DEFAULT_LOCALE,
     ): Promise<Post | null> {
       const row = await prisma.post_translation.findUnique({
-        where: { post_id_locale: { post_id: id, locale } },
+        where: { post_id_locale: { post_id: id, locale }, ...published },
         select: {
           locale: true,
           description: true,
@@ -167,70 +161,19 @@ namespace post {
     }
 
     /**
-     * Get the locales a post is translated into.
+     * Get the locales a post is published in.
      *
-     * @returns The locales, or an empty array when the post does not exist.
+     * @returns The locales, or an empty array when the post does not exist or is
+     * a draft in every locale.
      */
     export async function locales(id: number): Promise<Locale[]> {
       const rows = await prisma.post_translation.findMany({
-        where: { post_id: id },
+        where: { ...published, post_id: id },
         select: { locale: true },
         orderBy: { locale: "asc" },
       });
 
       return rows.map((row) => row.locale);
-    }
-  }
-
-  export namespace create {
-    /**
-     * Create a new post with translations and tags.
-     *
-     * Tags are created if they don't exist (connectOrCreate pattern)
-     * Word count is automatically calculated from content for each translation.
-     */
-    export async function one(input: Input): Promise<PostBase> {
-      const { title, category, image, tags, translations } = input;
-
-      const post = await prisma.post.create({
-        data: {
-          title,
-          category,
-          image,
-          translations: {
-            create: translations.map((t) => ({
-              locale: t.locale,
-              description: t.description,
-              content: t.content,
-              word_count: calculateWordCount(t.content),
-            })),
-          },
-          post_tags: {
-            create: tags.map((tagName) => ({
-              tag: {
-                connectOrCreate: {
-                  where: { name: tagName },
-                  create: { name: tagName },
-                },
-              },
-            })),
-          },
-        },
-        select: baseSelect,
-      });
-
-      return toBase(post);
-    }
-
-    /**
-     * Calculate word count from content
-     * Counts words separated by whitespace, handling both English and Korean text.
-     */
-    function calculateWordCount(content: string): number {
-      return content
-        .replace(/[^\p{L}\p{N}\s]/gu, "") // Remove non-letter, non-number characters
-        .split(/\s+/)
-        .filter((word) => word.length > 0).length;
     }
   }
 }

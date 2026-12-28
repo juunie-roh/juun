@@ -42,7 +42,6 @@ await post.select.byId(1);
 import cache from "@/lib/cache";
 await cache.post.select.all();      // Cached version
 await cache.post.select.byId(1);    // Cached version
-await cache.post.create.one(input); // Write + invalidate "posts"
 await cache.post.revalidate();      // Cache invalidation
 ```
 
@@ -90,7 +89,7 @@ revalidateTag("posts", "max");  // Stale-while-revalidate for all post queries
 updateTag("posts");             // Server Actions only: expire now (read-your-own-writes)
 ```
 
-Writes through `cache.post.create.one()` invalidate the `"posts"` tag automatically. The admin page's temporary "revalidate all" action (`app/[locale]/admin/_actions/revalidate-all.ts`) uses `updateTag` on both tags for content inserted directly into the database.
+This layer only holds public reads. Posts are written by the admin Server Actions, which call `updateTag("posts")` after every write. Drafts are visible to the admin only and must never be read through a cached query. The admin page's temporary "revalidate all" action (`app/[locale]/admin/_actions/revalidate-all.ts`) uses `updateTag` on both tags for content inserted directly into the database.
 
 ## Adding New Cached Entities
 
@@ -297,9 +296,8 @@ export async function invalidatePosts() {
 lib/cache/
 ├── index.ts                # Main export (cache namespace + db type re-exports)
 ├── post/                   # Post cache directory
-│   ├── index.ts            # Post exports (select, create, revalidate)
-│   ├── select.ts           # Cached post.select queries (all, byTags, byCategory, byId)
-│   └── create.ts           # post.create.one + "posts" invalidation
+│   ├── index.ts            # Post exports (select, revalidate)
+│   └── select.ts           # Cached post.select queries (all, byTags, byCategory, byId, locales)
 ├── timeline/               # Timeline cache directory
 │   ├── index.ts            # Timeline exports (select, revalidate)
 │   └── select.ts           # Cached timeline.select queries (all, byId)
@@ -313,7 +311,7 @@ lib/cache/
 3. **Use `cacheLife()` Presets** - Prefer built-in presets (`"weeks"`, `"days"`) over custom durations
 4. **Per-Item Tags** - Add item-specific tags (e.g., `post-${id}`) for granular invalidation
 5. **Document Cache Duration** - Comment why specific durations are chosen
-6. **Invalidate on Write** - Wrap mutations (like `create.one`) so they invalidate their entity tag
+6. **Invalidate on Write** - Call `updateTag()` with the entity tag in the Server Action that writes
 7. **Monitor Performance** - Use cache debugging in development
 8. **Organize by Directory** - Group related cache functions in subdirectories (`post/`, `timeline/`)
 

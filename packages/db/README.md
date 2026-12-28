@@ -20,7 +20,7 @@ The package is built with `tsup` and consumers import from `dist/`, so it must b
 
 ### Namespaced queries (recommended)
 
-Each entity has its own entry point. Queries are grouped as `entity.operation.method`, and every read takes an optional `locale` (default `ko`). Reads return only content translated into that locale: lists omit the rest and `byId` returns `null`. Each result has a `locales` array with the translations that exist.
+Each entity has its own entry point. Queries are grouped as `entity.operation.method`, and every read takes an optional `locale` (default `ko`). Reads return only content published in that locale: lists omit the rest and `byId` returns `null`. Each result has a `locales` array with the translations that exist.
 
 ```typescript
 import post from "@juun/db/post";
@@ -30,14 +30,33 @@ const posts = await post.select.all("en");               // all posts, without c
 const tagged = await post.select.byTags(["docker"]);     // posts having the tags
 const notes = await post.select.byCategory("FIELD_NOTES");
 const single = await post.select.byId(1, "ko");          // one post, with content
-const locales = await post.select.locales(1);            // locales the post is translated into
-const created = await post.create.one(input);            // create a post with translations
+const locales = await post.select.locales(1);            // locales the post is published in
 
 const items = await timeline.select.all("desc", "en");   // all timeline items, without detail
 const item = await timeline.select.byId(1);              // one timeline item, with detail
 ```
 
 In the Next.js app, prefer the cached wrappers in `apps/web/lib/cache`, which mirror this API.
+
+### Drafts and writes (admin only)
+
+Each post translation has a `status`, `DRAFT` or `PUBLISHED`. Drafts are visible to the admin only, so the public queries above never return them, and everyone else sees a draft as a missing translation.
+
+`@juun/db/admin/post` has the reads that include drafts, and every write:
+
+```typescript
+import post, { AdminPostError } from "@juun/db/admin/post";
+
+const posts = await post.select.all();                       // every post, with the state of each translation
+const single = await post.select.byId(1);                    // every translation, drafts included, no fallback
+const created = await post.create.one(input);                // translations start as drafts
+await post.update.one(1, (current) => next);                 // locales left out are not touched
+await post.update.status(1, "en", "PUBLISHED", new Date());  // publish or unpublish one translation
+await post.remove.translation(1, "en");                      // drafts only
+await post.remove.one(1);                                    // only when nothing is published
+```
+
+It does not check who is asking. Verify the admin session first, and never cache the results. In the web app only `lib/server/admin` may import it, which ESLint enforces.
 
 ### Prisma client and types
 
@@ -55,7 +74,7 @@ const tags = await prisma.tag.findMany();
 The schema is at `packages/db/prisma/schema.prisma`.
 
 - **Content:** `post` and `timeline`, each with a `*_translation` table (per `Locale`: `ko`, `en`) and a `*_tag` junction table to the shared `tag` table.
-- **Enums:** `PostCategory` (`ANALYSIS`, `CASE_STUDY`, `FIELD_NOTES`, `OPINION`), `TimelineCategory` (`PERFORMANCE`, `ARCHITECTURE`, `FOUNDATION`, `INFRASTRUCTURE`, `EXPERIMENT`), `Locale`.
+- **Enums:** `PostCategory` (`ANALYSIS`, `CASE_STUDY`, `FIELD_NOTES`, `OPINION`), `TimelineCategory` (`PERFORMANCE`, `ARCHITECTURE`, `FOUNDATION`, `INFRASTRUCTURE`, `EXPERIMENT`), `ContentStatus` (`DRAFT`, `PUBLISHED`), `Locale`.
 - **Auth:** `User`, `Session`, `Account` and `Verification`, used by Better Auth in the web app.
 
 ## Available Scripts
