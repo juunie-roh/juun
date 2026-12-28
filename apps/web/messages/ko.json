@@ -50,8 +50,8 @@
     "alert": {
       "items": {
         "notFound": {
-          "title": "",
-          "description": ""
+          "title": "아직 글이 없습니다",
+          "description": "한국어로 발행된 글이 아직 없습니다."
         }
       }
     },

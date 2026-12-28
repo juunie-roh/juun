@@ -47,8 +47,8 @@
     "alert": {
       "items": {
         "notFound": {
-          "title": "",
-          "description": ""
+          "title": "No Articles Yet",
+          "description": "Nothing has been published in English yet."
         }
       }
     },

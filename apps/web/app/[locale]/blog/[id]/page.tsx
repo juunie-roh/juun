@@ -12,6 +12,7 @@ import {
   getLanguageAlternates,
   getTranslationMissingMetadata,
 } from "@/utils/server/metadata";
+import { toStaticParams } from "@/utils/server/static-params";
 import { validateParams } from "@/utils/server/validate";
 
 import { BlogContent, BlogFooter, BlogHeader } from "./_components";
@@ -23,9 +24,7 @@ export async function generateStaticParams({
   params: { locale: string };
 }) {
   const posts = await cache.post.select.all(params.locale as Locale);
-  return posts.map((post) => ({
-    id: post.id.toString(),
-  }));
+  return toStaticParams(posts);
 }
 
 // Generate metadata for each slug

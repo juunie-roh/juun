@@ -11,6 +11,7 @@ import {
   getDefaultLocale,
   getTranslationMissingMetadata,
 } from "@/utils/server/metadata";
+import { toStaticParams } from "@/utils/server/static-params";
 import { validateParams } from "@/utils/server/validate";
 
 export async function generateStaticParams({
@@ -23,9 +24,7 @@ export async function generateStaticParams({
     params.locale as Locale,
   );
 
-  return items.map((item) => ({
-    id: item.id.toString(),
-  }));
+  return toStaticParams(items);
 }
 
 export async function generateMetadata({
