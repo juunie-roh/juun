@@ -21,6 +21,7 @@ import { capitalize } from "@/utils/string";
 
 import type { PostValues } from "../_data/form";
 import { POST_CATEGORIES } from "../_data/schema";
+import CoverInput from "./cover-input";
 import TagInput from "./tag-input";
 
 interface PostFieldsProps {
@@ -107,12 +108,7 @@ export default function PostFields({
         render={({ field, fieldState: { invalid, error } }) => (
           <Field data-invalid={invalid}>
             <FieldLabel htmlFor={`${id}-image`}>Cover image</FieldLabel>
-            <Input
-              {...field}
-              id={`${id}-image`}
-              aria-invalid={invalid}
-              placeholder="/images/blog/cover.png"
-            />
+            <CoverInput {...field} id={`${id}-image`} aria-invalid={invalid} />
             <FieldError errors={[error]} />
           </Field>
         )}

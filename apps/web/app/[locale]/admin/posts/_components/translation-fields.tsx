@@ -5,14 +5,13 @@ import type { Locale } from "next-intl";
 import React from "react";
 import { type Control, Controller } from "react-hook-form";
 
-import MarkdownEditor from "@/components/markdown-editor/markdown-editor";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 
-import { previewPost } from "../_actions/preview";
 import type { PostValues } from "../_data/form";
 import { LOCALE_NAMES } from "../_data/locales";
+import TextInput from "./text-input";
 
 interface TranslationFieldsProps {
   control: Control<PostValues>;
@@ -62,15 +61,12 @@ export default function TranslationFields({
         render={({ field, fieldState: { invalid, error } }) => (
           <Field data-invalid={invalid}>
             <FieldLabel htmlFor={`${id}-content`}>Text</FieldLabel>
-            <div className="h-[75vh] min-h-96 rounded-lg border">
-              <MarkdownEditor
-                {...field}
-                id={`${id}-content`}
-                lang={locale}
-                aria-invalid={invalid}
-                previewAction={previewPost}
-              />
-            </div>
+            <TextInput
+              {...field}
+              id={`${id}-content`}
+              lang={locale}
+              aria-invalid={invalid}
+            />
             <FieldError errors={[error]} />
           </Field>
         )}

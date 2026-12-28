@@ -35,7 +35,7 @@ const translation = z.object({
  * elsewhere. It has to resize anything else, which it only does for sites that
  * are allowed in `next.config.ts`.
  */
-const cover = /^(\/(?!\/)\S*|https:\/\/[^\s?#]+\.svg)?$/;
+export const COVER_PATTERN = /^(\/(?!\/)\S*|https:\/\/[^\s?#]+\.svg)?$/;
 
 /**
  * The editor form. Locales left out are not touched when saving.
@@ -49,7 +49,7 @@ export const postSchema = z.object({
     .trim()
     .max(500)
     .regex(
-      cover,
+      COVER_PATTERN,
       "Use a path such as /images/blog/cover.png, or an https link to an SVG file",
     ),
   date: day,
