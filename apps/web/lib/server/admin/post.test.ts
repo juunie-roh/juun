@@ -21,7 +21,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ updateTag }));
 vi.mock("@juun/db/admin/post", () => ({ default: db, AdminPostError }));
 vi.mock("@/lib/server/auth", () => ({
-  getAdminSession: async () => session.current,
+  getActionSession: async () => session.current,
   requireAdminSession: async () => {
     if (!session.current) throw new Error("REDIRECT");
   },
@@ -115,7 +115,7 @@ describe("access", () => {
       createPost(post),
       savePost({ id: 7, version, markUpdated: false, post }),
       publishPost({ id: 7, version, locale: "ko", date: "2026-01-08" }),
-      unpublishPost({ id: 7, locale: "ko" }),
+      unpublishPost({ id: 7, version, locale: "ko" }),
       deletePost({ id: 7, version }),
       deleteTranslation({ id: 7, version, locale: "ko" }),
     ]);
@@ -161,6 +161,10 @@ describe("validation", () => {
     ["category", { ...post, category: "NEWS" }],
     ["date", { ...post, date: "2026-13-40" }],
     ["cover on another site", { ...post, image: "https://evil.example/a.png" }],
+    [
+      "cover that hides its type",
+      { ...post, image: "https://a.example/?.svg" },
+    ],
     ["cover without a protocol", { ...post, image: "//evil.example/a.png" }],
     [
       "locale",
@@ -242,13 +246,14 @@ describe("other writes", () => {
       publishPost({ id: 7, version, locale: "ko", date: "2026-01-08" }),
       deletePost({ id: 7, version }),
       deleteTranslation({ id: 7, version, locale: "ko" }),
-      unpublishPost({ id: 7, locale: "ko" }),
+      unpublishPost({ id: 7, version, locale: "ko" }),
     ]);
 
     expect(published.ok).toBe(false);
     expect(removed.ok).toBe(false);
     expect(translation.ok).toBe(false);
-    expect(unpublished.ok).toBe(true);
+    // It works, but does not make the outdated text savable.
+    expect(unpublished).toMatchObject({ ok: true, data: { version } });
   });
 
   it("should hide the details of unexpected errors", async () => {

@@ -12,6 +12,10 @@ export default function I18nButton() {
   const pathname = usePathname();
   const t = useTranslations("/.header.i18n");
 
+  // The admin pages are in English only. There, switching the language would
+  // only discard what is in the editor, which has its own language tabs.
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return null;
+
   const handleLocaleChange = () => {
     const newLocale = locale === "ko" ? "en" : "ko";
 

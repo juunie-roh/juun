@@ -18,7 +18,7 @@ import type {
   SaveInput,
   UnpublishInput,
 } from "@/app/[locale]/admin/posts/_data/schema";
-import { getAdminSession, requireAdminSession } from "@/lib/server/auth";
+import { getActionSession, requireAdminSession } from "@/lib/server/auth";
 import { changeDates, fromDay } from "@/utils/post-dates";
 
 /** A post together with the version that a later save has to match. */
@@ -36,7 +36,7 @@ export class SignedOutError extends Error {
 }
 
 async function verifySession() {
-  if (!(await getAdminSession())) throw new SignedOutError();
+  if (!(await getActionSession())) throw new SignedOutError();
 }
 
 /**
@@ -148,23 +148,31 @@ namespace adminPost {
     await verifySession();
     return withVersion(
       await post.update.status(input.id, input.locale, "PUBLISHED", {
-        date: fromDay(input.date),
         check: verifyVersion(input.version),
+        dates: (current) =>
+          changeDates(current, { date: input.date, markUpdated: false }),
       }),
     );
   }
 
   /**
-   * Turn one translation back into a draft. Works on any version, since taking
-   * something offline should not depend on having the latest text.
+   * Turn one translation back into a draft.
+   *
+   * Works on any version, since taking something offline should not depend on
+   * having the latest text. An outdated version stays outdated, so that a later
+   * save still notices what changed elsewhere.
    */
   export async function unpublish(
     input: UnpublishInput,
   ): Promise<EditablePost> {
     await verifySession();
-    return withVersion(
-      await post.update.status(input.id, input.locale, "DRAFT"),
-    );
+    let outdated = false;
+    const next = await post.update.status(input.id, input.locale, "DRAFT", {
+      check: (current) => {
+        outdated = getVersion(current) !== input.version;
+      },
+    });
+    return outdated ? { ...next, version: input.version } : withVersion(next);
   }
 
   /** Delete a post that has nothing published. */

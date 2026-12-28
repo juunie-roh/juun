@@ -280,13 +280,22 @@ namespace post {
     /**
      * Publish or unpublish one translation of a post.
      *
-     * @param options.date - Date of the post, used when nothing is published yet.
+     * @param options.dates - Dates for the post, asked for when nothing is
+     * published yet.
      */
     export async function status(
       id: number,
       locale: Locale,
       status: ContentStatus,
-      { date, check }: { date?: Date; check?: Check } = {},
+      {
+        check,
+        dates,
+      }: {
+        check?: Check;
+        dates?: (
+          current: AdminPost,
+        ) => Pick<AdminPost, "created_at" | "updated_at">;
+      } = {},
     ): Promise<AdminPost> {
       return prisma.$transaction(async (tx) => {
         const current = await lock(tx, id);
@@ -302,12 +311,8 @@ namespace post {
         });
 
         const first = current.translations.every((t) => t.status === "DRAFT");
-        if (status === "PUBLISHED" && first && date) {
-          await tx.post.update({
-            where: { id },
-            data: { created_at: date, updated_at: date },
-          });
-        }
+        if (status === "PUBLISHED" && first && dates)
+          await tx.post.update({ where: { id }, data: dates(current) });
 
         return (await find(tx, id))!;
       });

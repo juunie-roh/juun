@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "@juun/db";
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
@@ -29,7 +29,7 @@ export function isAllowedEmail(email: string | null | undefined): boolean {
   return allowedEmails.includes(email.toLowerCase());
 }
 
-export const auth = betterAuth({
+const options = {
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   socialProviders: {
     google: {
@@ -48,10 +48,17 @@ export const auth = betterAuth({
       },
     },
   },
+} satisfies BetterAuthOptions;
+
+export const auth = betterAuth({
+  ...options,
   // Required for Next.js: lets Better Auth set cookies from server actions and
   // route handlers.
   plugins: [nextCookies()],
 });
+
+/** Reads the same sessions, but never sets a cookie. */
+const cookielessAuth = betterAuth(options);
 
 type Route = (
   request: Request,
@@ -71,14 +78,29 @@ type Route = (
  */
 export async function getAdminSession() {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session?.user) return null;
-  if (!isAllowedEmail(session.user.email)) return null;
-  return session;
+  return isAllowedEmail(session?.user.email) ? session : null;
+}
+
+/**
+ * Same as {@link getAdminSession}, for the Server Actions of the editor.
+ *
+ * Better Auth deletes the cookie of an expired session. In a Server Action, any
+ * change to the cookies makes Next.js render the page again, which would then
+ * redirect to the sign-in page and take unsaved text with it. This one leaves
+ * the cookies alone, so the action can report that the session is over.
+ */
+export async function getActionSession() {
+  const session = await cookielessAuth.api.getSession({
+    headers: await headers(),
+    query: { disableRefresh: true },
+  });
+  return isAllowedEmail(session?.user.email) ? session : null;
 }
 
 /**
  * Same as {@link getAdminSession}, but sends the visitor to sign in instead of
- * returning `null`. Call this at the top of every admin page and Server Action.
+ * returning `null`. Call this at the top of every admin page and Server Action,
+ * except where that would lose unsaved text: see {@link getActionSession}.
  *
  * Uses `redirect` rather than `forbidden()`: the latter needs
  * `experimental.authInterrupts`, and without that flag it throws an unrelated

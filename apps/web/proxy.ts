@@ -41,7 +41,10 @@ export default function proxy(request: NextRequest) {
   // signed-out visitors; it does NOT validate the session. Every admin page
   // and write action must still verify the session server-side, because a
   // forged cookie passes this check.
-  if (!getSessionCookie(request)) {
+  //
+  // Server Actions are let through: they verify the session themselves, and can
+  // say so in the editor, where a redirect only looks like a failed request.
+  if (!getSessionCookie(request) && !request.headers.has("next-action")) {
     const signIn = new URL("/auth", request.url);
     signIn.searchParams.set("redirect", request.nextUrl.pathname);
     return NextResponse.redirect(signIn);

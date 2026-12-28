@@ -1,15 +1,7 @@
 "use server";
 
-import type { ReactElement } from "react";
-
+import type { PreviewState } from "@/components/markdown-editor/markdown-editor";
 import md from "@/lib/server/md";
-
-export interface PreviewState {
-  /** Rendered preview, or null when parsing failed. */
-  content: ReactElement | null;
-  /** Parse error message, or null on success. */
-  error: string | null;
-}
 
 /**
  * Render markdown to React on the server, keeping the `md` pipeline server-only.

@@ -4,8 +4,9 @@ A live markdown editor with a split-pane preview. It exercises the exact
 server-only markdown pipeline (`@/lib/server/md`) used by the blog and timeline,
 so the preview is a faithful representation of how content will actually render.
 
-This playground also serves as the **reference implementation** for the preview
-mechanism the future CMS editor will use.
+The editor itself is shared with the CMS (`/admin/posts`) and lives in
+`components/markdown-editor/`. Each of them passes its own Server Action: the
+one here is public, the one of the CMS verifies the admin session.
 
 ## How the preview works
 
@@ -43,21 +44,31 @@ MarkdownPreview (client)
 | ---- | ---- |
 | `page.tsx` | Server Component. Renders the initial preview once (no flash on load) and passes it to the editor. No `searchParams`, so the route stays static under `cacheComponents`. |
 | `_actions/preview-markdown.ts` | The `"use server"` action. Runs `md.parse`/`md.render` and returns `{ content, error }`. Shaped for `useActionState`. |
-| `_components/markdown-input.tsx` | Client editor. Owns the textarea state, debounces edits, and drives the action via `useActionState`. |
-| `_components/markdown-preview.tsx` | Client preview pane. Renders the returned JSX, shows parse errors, and dims while `isPending`. |
+| `_components/markdown-input.tsx` | Client component that owns the text and passes it to the shared editor. |
+| `components/markdown-editor/markdown-editor.tsx` | Shared editor. Debounces edits and drives the action via `useActionState`. Side by side with the preview, or in tabs on phones. |
+| `components/markdown-editor/markdown-preview.tsx` | Shared preview pane. Renders the returned JSX, shows errors, and dims while `isPending`. |
 
 ## Client-side details
 
 The editor uses `useActionState` rather than a raw `fetch`:
 
 ```tsx
-const [state, runPreview, isPending] = React.useActionState<PreviewState, string>(
-  previewMarkdown,
-  { content: initialRendered, error: null },
+const [state, runPreview, isPending] = React.useActionState(
+  async (previous: PreviewState, markdown: string) => {
+    try {
+      return await previewAction(previous, markdown);
+    } catch {
+      return { ...previous, error: "The server could not be reached." };
+    }
+  },
+  { content: initialPreview ?? null, error: null },
 );
 ```
 
-Two things this buys us:
+The `catch` matters: an error thrown by the action would replace the editor, and
+the text in it, with the error page.
+
+Two things `useActionState` buys us:
 
 - **Ordered responses.** `useActionState` serializes dispatches, so a fast edit
   followed by a slow one can never render stale output out of order.

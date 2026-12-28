@@ -1,9 +1,8 @@
 "use server";
 
-import { getAdminSession } from "@/lib/server/auth";
+import type { PreviewState } from "@/components/markdown-editor/markdown-editor";
+import { getActionSession } from "@/lib/server/auth";
 import md from "@/lib/server/md";
-
-import type { PreviewState } from "../../../playground/input-renderer/_actions/preview-markdown";
 
 /**
  * Render the text of a post for the editor, exactly like the article page.
@@ -12,7 +11,7 @@ export async function previewPost(
   _previous: PreviewState,
   markdown: string,
 ): Promise<PreviewState> {
-  if (!(await getAdminSession()))
+  if (!(await getActionSession()))
     return { content: null, error: "You are signed out." };
 
   try {
