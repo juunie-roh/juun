@@ -12,6 +12,6 @@
     "declaration": false,
     "paths": { "@/*": ["./src/*"] },
   },
-  "include": ["src/**/*", "prisma.config.ts", "tsup.config.ts"],
+  "include": ["src/**/*", "prisma.config.ts", "tsup.config.ts", "vitest.config.ts"],
   "exclude": ["node_modules", "dist", "src/generated/**/*"]
 }

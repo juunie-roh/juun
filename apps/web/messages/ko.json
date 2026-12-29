@@ -31,6 +31,12 @@
         "description": "프로젝트 개발 전반에 걸친 아키텍처 및 제품에 대한 의사결정 기록",
         "notFound": "아직 기록이 없습니다"
       }
+    },
+    "translation-missing": {
+      "title": "한국어로 제공되지 않는 콘텐츠입니다",
+      "description": "이 콘텐츠는 {locale, select, ko {한국어} en {영어} other {다른 언어}}로 읽을 수 있습니다.",
+      "link": "{locale, select, ko {한국어} en {영어} other {다른 언어}}로 읽기",
+      "list": "목록으로 돌아가기"
     }
   },
   "/blog": {
@@ -44,8 +50,8 @@
     "alert": {
       "items": {
         "notFound": {
-          "title": "",
-          "description": ""
+          "title": "아직 글이 없습니다",
+          "description": "한국어로 발행된 글이 아직 없습니다."
         }
       }
     },

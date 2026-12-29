@@ -11,6 +11,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
+import { parse as parseYaml } from "yaml";
 
 import { AspectRatio } from "@/components/ui/aspect-ratio";
 import { CodeBlock } from "@/components/ui/code-block";
@@ -151,7 +152,11 @@ namespace md {
    * The pipeline: markdown → mdast → hast → React JSX.
    */
   export async function parse(markdown: string): Promise<ParsedContent> {
-    const { data, content: markdownContent } = matter(markdown);
+    const { data, content: markdownContent } = matter(markdown, {
+      // gray-matter's own YAML engine calls `safeLoad`, which js-yaml 4 removed
+      // and the workspace overrides js-yaml to 4.
+      engines: { yaml: (source) => parseYaml(source) ?? {} },
+    });
 
     // Process markdown through unified pipeline
     const file = await unified()

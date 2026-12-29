@@ -1,16 +1,12 @@
-import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Link } from "@/i18n/navigation";
 import { requireAdminSession } from "@/lib/server/auth";
 
 import RevalidateAll from "./_components/revalidate-all";
 import SignOut from "./_components/sign-out";
-
-export const metadata = {
-  title: "Admin",
-  robots: { index: false, follow: false },
-} satisfies Metadata;
 
 /**
  * The real authorization check.
@@ -28,7 +24,10 @@ async function AdminContent() {
         <p className="text-sm text-muted-foreground">Signed in as</p>
         <p className="font-medium">{session.user.email}</p>
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
+        <Button asChild>
+          <Link href="/admin/posts">Posts</Link>
+        </Button>
         <RevalidateAll />
         <SignOut />
       </div>

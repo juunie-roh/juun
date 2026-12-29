@@ -30,6 +30,8 @@ export default defineConfig({
     projects: [
       {
         extends: true,
+        // tsconfig preserves JSX for Next.js, tests need it compiled.
+        oxc: { jsx: { runtime: "automatic" } },
         test: {
           name: "unit",
           environment: "jsdom",

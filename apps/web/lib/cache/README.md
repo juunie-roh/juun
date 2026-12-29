@@ -42,7 +42,6 @@ await post.select.byId(1);
 import cache from "@/lib/cache";
 await cache.post.select.all();      // Cached version
 await cache.post.select.byId(1);    // Cached version
-await cache.post.create.one(input); // Write + invalidate "posts"
 await cache.post.revalidate();      // Cache invalidation
 ```
 
@@ -52,7 +51,7 @@ await cache.post.revalidate();      // Cache invalidation
 
 ### In Server Components
 
-Every query takes an optional `locale` (defaults to `routing.defaultLocale`, `ko`).
+Every query takes an optional `locale` (defaults to `routing.defaultLocale`, `ko`) and returns only content translated into it. There is no fallback to another locale.
 
 ```typescript
 import cache from "@/lib/cache";
@@ -90,7 +89,7 @@ revalidateTag("posts", "max");  // Stale-while-revalidate for all post queries
 updateTag("posts");             // Server Actions only: expire now (read-your-own-writes)
 ```
 
-Writes through `cache.post.create.one()` invalidate the `"posts"` tag automatically. The admin page's temporary "revalidate all" action (`app/[locale]/admin/_actions/revalidate-all.ts`) uses `updateTag` on both tags for content inserted directly into the database.
+This layer only holds public reads. Posts are written by the admin Server Actions, which call `updateTag("posts")` after every write. Drafts are visible to the admin only and must never be read through a cached query. The admin page's temporary "revalidate all" action (`app/[locale]/admin/_actions/revalidate-all.ts`) uses `updateTag` on both tags for content inserted directly into the database.
 
 ## Adding New Cached Entities
 
@@ -123,6 +122,13 @@ export async function byId(id: number, locale: Locale = DEFAULT_LOCALE) {
   cacheLife("weeks");
   cacheTag("{entities}", `{entity}-${id}`, `{entity}-${id}-${locale}`);
   return await entityQuery.select.byId(id, locale);
+}
+
+export async function locales(id: number) {
+  "use cache";
+  cacheLife("weeks");
+  cacheTag("{entities}", `{entity}-${id}`);
+  return await entityQuery.select.locales(id);
 }
 ```
 
@@ -160,6 +166,13 @@ const entity = await cache.{entity}.select.byId(1, locale);
 await cache.{entity}.revalidate();
 ```
 
+### Step 4: Handle Missing Translations
+
+All database content follows the same policy: no fallback to another locale. When `byId` returns `null` on a detail page, check `locales(id)`:
+
+- Empty: the content does not exist, so call `notFound()`.
+- Otherwise: render `TranslationMissing` (`@/components/translation-missing`), which links to the content in its `x-default` locale, and return `getTranslationMissingMetadata()` from `generateMetadata`.
+
 ## Cache Configuration
 
 ### Default Configuration
@@ -177,8 +190,10 @@ await cache.{entity}.revalidate();
 | `post` | `byTags` | `posts`, `posts-{locale}`, each tag name |
 | `post` | `byCategory` | `posts`, `posts-{locale}`, the category |
 | `post` | `byId` | `posts`, `post-{id}`, `post-{id}-{locale}` |
+| `post` | `locales` | `posts`, `post-{id}` |
 | `timeline` | `all` | `timelines`, `timelines-{locale}`, the order |
 | `timeline` | `byId` | `timelines`, `timeline-{id}`, `timeline-{id}-{locale}` |
+| `timeline` | `locales` | `timelines`, `timeline-{id}` |
 
 Invalidating `posts` or `timelines` clears every query for that entity.
 
@@ -281,9 +296,8 @@ export async function invalidatePosts() {
 lib/cache/
 ├── index.ts                # Main export (cache namespace + db type re-exports)
 ├── post/                   # Post cache directory
-│   ├── index.ts            # Post exports (select, create, revalidate)
-│   ├── select.ts           # Cached post.select queries (all, byTags, byCategory, byId)
-│   └── create.ts           # post.create.one + "posts" invalidation
+│   ├── index.ts            # Post exports (select, revalidate)
+│   └── select.ts           # Cached post.select queries (all, byTags, byCategory, byId, locales)
 ├── timeline/               # Timeline cache directory
 │   ├── index.ts            # Timeline exports (select, revalidate)
 │   └── select.ts           # Cached timeline.select queries (all, byId)
@@ -297,7 +311,7 @@ lib/cache/
 3. **Use `cacheLife()` Presets** - Prefer built-in presets (`"weeks"`, `"days"`) over custom durations
 4. **Per-Item Tags** - Add item-specific tags (e.g., `post-${id}`) for granular invalidation
 5. **Document Cache Duration** - Comment why specific durations are chosen
-6. **Invalidate on Write** - Wrap mutations (like `create.one`) so they invalidate their entity tag
+6. **Invalidate on Write** - Call `updateTag()` with the entity tag in the Server Action that writes
 7. **Monitor Performance** - Use cache debugging in development
 8. **Organize by Directory** - Group related cache functions in subdirectories (`post/`, `timeline/`)
 

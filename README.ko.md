@@ -101,7 +101,7 @@
 | ------- | -------------- |
 | **Namespace queries** | `post.select.byId()`, `timeline.select.all()` |
 | **Cache 분리** | Pure DB layer + Next.js cache wrappers |
-| **Translation fallback** | locale 부재 시 기본 설정으로 한국어 사용 |
+| **No translation fallback** | 번역이 없는 콘텐츠는 해당 locale 페이지를 제공하지 않음 |
 | **Typography-driven schema** | Titles on base table (Latin font), content in translation tables |
 | **Failed experiments documented** | 1-day MFE reversal (Timeline #14) |
 

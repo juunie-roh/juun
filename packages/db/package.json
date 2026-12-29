@@ -22,6 +22,12 @@
       "require": "./dist/queries/post.cjs",
       "default": "./dist/queries/post.js"
     },
+    "./admin/post": {
+      "types": "./dist/queries/admin/post.d.ts",
+      "import": "./dist/queries/admin/post.js",
+      "require": "./dist/queries/admin/post.cjs",
+      "default": "./dist/queries/admin/post.js"
+    },
     "./timeline": {
       "types": "./dist/queries/timeline.d.ts",
       "import": "./dist/queries/timeline.js",
@@ -39,7 +45,8 @@
     "studio": "prisma studio",
     "migrate": "prisma migrate dev",
     "lint": "eslint . --max-warnings 0",
-    "check-types": "tsc -p ./tsconfig.json --noEmit"
+    "check-types": "tsc -p ./tsconfig.json --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -53,6 +60,7 @@
     "dotenv": "^17.4.2",
     "prisma": "^7.10.1",
     "tsup": "^8.5.1",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   }
 }

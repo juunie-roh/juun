@@ -1,8 +1,10 @@
 import { ArrowUpRight } from "lucide-react";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
+import type { Locale } from "next-intl";
 import { getFormatter } from "next-intl/server";
 
+import TranslationMissing from "@/components/translation-missing";
 import { Badge } from "@/components/ui/badge";
 import { Prose } from "@/components/ui/prose";
 import { Link } from "@/i18n/navigation";
@@ -10,16 +12,24 @@ import cache from "@/lib/cache";
 import md from "@/lib/server/md";
 import {
   getCanonicalUrl,
+  getDefaultLocale,
   getLanguageAlternates,
+  getTranslationMissingMetadata,
 } from "@/utils/server/metadata";
+import { toStaticParams } from "@/utils/server/static-params";
 import { validateParams } from "@/utils/server/validate";
 
-export async function generateStaticParams() {
-  const items = await cache.timeline.select.all();
+export async function generateStaticParams({
+  params,
+}: {
+  params: { locale: string };
+}) {
+  const items = await cache.timeline.select.all(
+    "desc",
+    params.locale as Locale,
+  );
 
-  return items.map((item) => ({
-    id: item.id.toString(),
-  }));
+  return toStaticParams(items);
 }
 
 export async function generateMetadata({
@@ -31,9 +41,15 @@ export async function generateMetadata({
   const { id, locale } = validated;
   const item = await cache.timeline.select.byId(id, locale);
 
-  if (!item) return {} satisfies Metadata;
-
   const path = `/timeline/${id}`;
+
+  if (!item) {
+    const locales = await cache.timeline.select.locales(id);
+    if (locales.length === 0) return {} satisfies Metadata;
+
+    return getTranslationMissingMetadata(locale, path, locales);
+  }
+
   const { title, tags, category, created_at, updated_at } = item;
   const { description } = item.translation;
   const canonicalUrl = getCanonicalUrl(locale, path);
@@ -41,7 +57,7 @@ export async function generateMetadata({
   return {
     alternates: {
       canonical: canonicalUrl,
-      languages: getLanguageAlternates(path),
+      languages: getLanguageAlternates(path, item.locales),
     },
 
     title,
@@ -81,7 +97,18 @@ export default async function TimelineDetailPage({
 
   const item = await cache.timeline.select.byId(id, locale);
 
-  if (!item) notFound();
+  if (!item) {
+    const locales = await cache.timeline.select.locales(id);
+    if (locales.length === 0) notFound();
+
+    return (
+      <TranslationMissing
+        href={`/timeline/${id}`}
+        locale={getDefaultLocale(locales)}
+        listHref="/#timeline"
+      />
+    );
+  }
 
   const [parsed, f] = await Promise.all([
     md.parse(item.translation.content),

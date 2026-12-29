@@ -117,17 +117,19 @@ export default async function Home({ params }: PageProps<"/[locale]">) {
       {/* <HeroHome /> */}
       <main className="my-10 size-full border-y">
         <MaxWidthLayout borderX>
-          {/* Blog Articles Carousel */}
-          <section className="relative w-full border-b">
-            <SectionHeader
-              label="Featured"
-              title="Articles"
-              description={t("featured-articles.description")}
-            />
-            <div className="px-4 py-16">
-              <ArticleCarousel posts={posts} />
-            </div>
-          </section>
+          {/* Blog Articles Carousel, only once there is something to show */}
+          {posts.length > 0 && (
+            <section className="relative w-full border-b">
+              <SectionHeader
+                label="Featured"
+                title="Articles"
+                description={t("featured-articles.description")}
+              />
+              <div className="px-4 py-16">
+                <ArticleCarousel posts={posts} />
+              </div>
+            </section>
+          )}
 
           {/* Decision Records */}
           <section className="relative w-full" id="timeline">

@@ -7,6 +7,7 @@ export default defineConfig({
     "src/index.ts",
     "src/client.ts",
     "src/queries/post.ts",
+    "src/queries/admin/post.ts",
     "src/queries/timeline.ts",
     "src/utils/test-connection.ts",
   ],

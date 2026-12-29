@@ -22,13 +22,16 @@ model post {
 }
 
 model post_translation {
-  id          Int     @id @default(autoincrement())
+  id          Int           @id @default(autoincrement())
   post_id     Int
   locale      Locale
   description String?
   content     String
   word_count  Int
-  post        post    @relation(fields: [post_id], references: [id], onDelete: Cascade)
+  /// Drafts are visible to the admin only. For everyone else, a draft is a
+  /// missing translation. Defaults to published for rows inserted with raw SQL.
+  status      ContentStatus @default(PUBLISHED)
+  post        post          @relation(fields: [post_id], references: [id], onDelete: Cascade)
 
   @@unique([post_id, locale])
   @@index([locale])
@@ -172,6 +175,11 @@ enum TimelineCategory {
   FOUNDATION
   INFRASTRUCTURE
   EXPERIMENT
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
 }
 
 enum Locale {
